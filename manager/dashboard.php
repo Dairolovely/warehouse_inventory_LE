@@ -5,25 +5,49 @@ $user = require_role('manager');
 $pdo = db();
 
 $totalProducts = (int)$pdo->query('SELECT COUNT(*) FROM products WHERE is_active = 1')->fetchColumn();
-$totalUnits    = (int)$pdo->query('SELECT COALESCE(SUM(on_hand),0) FROM v_stock_on_hand WHERE is_active = 1')->fetchColumn();
+$totalUnits    = (int)$pdo->query(
+    "SELECT COALESCE(SUM(
+        CASE m.movement_type
+            WHEN 'OUT' THEN -m.quantity
+            ELSE m.quantity
+        END
+    ), 0)
+     FROM stock_movements m
+     JOIN products p ON p.sku = m.sku
+     WHERE p.is_active = 1"
+)->fetchColumn();
 $unitsIn       = (int)$pdo->query("SELECT COALESCE(SUM(quantity),0) FROM stock_movements WHERE movement_type = 'IN'")->fetchColumn();
 $unitsOut      = (int)$pdo->query("SELECT COALESCE(SUM(quantity),0) FROM stock_movements WHERE movement_type = 'OUT'")->fetchColumn();
 $totalMoves    = (int)$pdo->query('SELECT COUNT(*) FROM stock_movements')->fetchColumn();
 
 $lowStock = $pdo->query(
-    'SELECT sku, product_name, category_name, supplier_name,
-            SUM(on_hand) AS total, MAX(reorder_level) AS reorder
-       FROM v_stock_on_hand
-      WHERE is_active = 1
-      GROUP BY sku, product_name, category_name, supplier_name
-     HAVING SUM(on_hand) <= MAX(reorder_level)
-      ORDER BY SUM(on_hand) ASC'
+    "SELECT
+        p.sku,
+        p.product_name,
+        c.category_name,
+        s.supplier_name,
+        COALESCE(SUM(CASE m.movement_type WHEN 'OUT' THEN -m.quantity ELSE m.quantity END), 0) AS total,
+        MAX(p.reorder_level) AS reorder
+     FROM products p
+     JOIN categories c ON c.category_id = p.category_id
+     JOIN suppliers s ON s.supplier_code = p.supplier_code
+     LEFT JOIN stock_movements m ON m.sku = p.sku
+     WHERE p.is_active = 1
+     GROUP BY p.sku, p.product_name, c.category_name, s.supplier_name
+     HAVING COALESCE(SUM(CASE m.movement_type WHEN 'OUT' THEN -m.quantity ELSE m.quantity END), 0) <= MAX(p.reorder_level)
+     ORDER BY total ASC"
 )->fetchAll();
 
 $byWarehouse = $pdo->query(
-    'SELECT warehouse_code, warehouse_name, SUM(on_hand) AS total
-       FROM v_stock_on_hand WHERE is_active = 1
-      GROUP BY warehouse_code, warehouse_name ORDER BY warehouse_code'
+    "SELECT
+        w.warehouse_code,
+        w.warehouse_name,
+        COALESCE(SUM(CASE m.movement_type WHEN 'OUT' THEN -m.quantity ELSE m.quantity END), 0) AS total
+     FROM warehouses w
+     LEFT JOIN stock_movements m ON m.warehouse_code = w.warehouse_code
+     LEFT JOIN products p ON p.sku = m.sku AND p.is_active = 1
+     GROUP BY w.warehouse_code, w.warehouse_name
+     ORDER BY w.warehouse_code"
 )->fetchAll();
 $maxWh = max(1, ...array_map(fn($r) => (int)$r['total'], $byWarehouse ?: [['total' => 1]]));
 
