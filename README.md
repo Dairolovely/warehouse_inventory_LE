@@ -10,6 +10,14 @@ Requires XAMPP with **PHP 8.1 or newer** (MySQL/MariaDB).
 4. Open http://localhost/warehouse_inventory/
 5. Sign in with a demo account.
 
+## Isolated demo database
+`database/warehouse_inventory_demo.sql` creates a separate `warehouse_inventory_demo` database containing only the synthetic sample records. It does not modify `warehouse_inventory_LE`. Import it only into a demo environment: it drops and recreates `warehouse_inventory_demo` each time. The demo accounts use the public sample password shown below; change it before exposing a demo publicly.
+
+## Railway deployment
+The included `Dockerfile` can be used to deploy the PHP app. Add a MySQL service to the Railway project, then reference its `MYSQLHOST`, `MYSQLPORT`, `MYSQLDATABASE`, `MYSQLUSER`, and `MYSQLPASSWORD` variables in the app service. The app uses the Railway root URL automatically; set `BASE_URL` only if it is served from a subpath. Set a private `MANAGER_INVITE_CODE` variable before enabling manager registration; without it, manager registration is disabled on Railway. Raw database errors are also suppressed on Railway.
+
+For a demo deployment, use only `database/warehouse_inventory_demo.sql` and set `MYSQLDATABASE=warehouse_inventory_demo`. Do not export the current XAMPP database for a demo; it contains additional user records. The regular `database/warehouse_inventory.sql` initializer also drops and recreates `warehouse_inventory_LE`.
+
 | Role | Email | Password |
 |---|---|---|
 | Manager | ana@warehouse.test | Password@123 |
@@ -32,6 +40,7 @@ Register page: everyone becomes **staff**; entering the manager code `WH-MANAGER
 
 ## Files
 - `database/warehouse_inventory.sql` schema, triggers, view, seed data
+- `database/warehouse_inventory_demo.sql` isolated demo database seed
 - `docs/erd.png` and `docs/erd.dot` the ERD
 - `includes/bootstrap.php` DB, sessions, CSRF, auth and role checks
 - `manager/` manager dashboard, ledger, products, suppliers, users

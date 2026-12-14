@@ -4,8 +4,6 @@ require_once __DIR__ . '/includes/auth_layout.php';
  
 guest_only();
  
-const SHOW_DB_ERRORS = true;   // set to false once everything works
- 
 $errors = [];
 $old = ['full_name' => '', 'email' => '', 'invite' => ''];
  
@@ -66,7 +64,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (PDOException $ex) {
             if ($pdo->inTransaction()) $pdo->rollBack();
             $errors[] = 'Could not create the account. Please try again.';
-            // TEMPORARY debugging aid: shows the real database error. Set to false after testing.
             if (SHOW_DB_ERRORS) {
                 $errors[] = 'Database says: ' . $ex->getMessage();
             }
